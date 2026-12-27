@@ -1,0 +1,79 @@
+# Ripple
+
+A small Windows desktop widget that changes colors with your Spotify album art.
+Ripple uses Windows media controls, so you can keep Spotify minimized and use
+your existing sign-in. No Spotify developer account or API keys are needed.
+
+![Afterglow preview with orange controls and a plum background](docs/Afterglow.png)
+
+![Undertow preview with turquoise controls and a deep blue background](docs/Undertow.png)
+
+## Run Ripple
+
+Use 64-bit Windows 10 version 1809 or later, or Windows 11, with .NET Framework 4.8.
+Start a song in the Spotify desktop app, then open `Ripple.exe`. Ripple looks
+for a Spotify media session once a second and prefers one that is playing.
+
+If you have the source code, follow the build instructions below. You can also
+download **Ripple-Windows** from a successful GitHub Actions run and extract it.
+
+| Action | How |
+| --- | --- |
+| Move the widget | Drag the cover or song title |
+| Pause or resume | Click the center button or press Space with Ripple focused |
+| Change tracks | Click the previous or next button |
+| Seek | Click the progress bar |
+| Resize or keep on top | Right-click the widget or click the three dots |
+| Try a theme without Spotify | Choose either preview in the menu |
+| Leave preview mode | Choose **Connect to Spotify** |
+| Quit | Press Escape with Ripple focused or choose **Exit Ripple** |
+
+If the widget keeps waiting, start playback on this PC and choose **Connect to
+Spotify**. The browser player may appear under the browser's name and is not
+targeted. Artwork, duration and seek support depend on what Spotify exposes to
+Windows. The waves animate during playback without recording audio.
+
+## Build from source
+
+Install the Windows 10 or 11 SDK (10.0.17763.0 or newer) with Windows metadata.
+The script uses the C# compiler included with .NET Framework and selects the
+newest installed SDK. It requires no NuGet packages.
+
+From the repository root in PowerShell, run
+
+```powershell
+.\build.ps1
+.\bin\Ripple.exe
+```
+
+The executable is self-contained apart from Windows and .NET Framework.
+The build script and SDK are only needed for development.
+
+## Check a change
+
+Run `.\build.ps1 -Test` to compile the app and compare the two offline preview
+renders against the images in `docs/`. The test allows small font rendering
+differences. It does not open Spotify or send playback commands.
+
+For a live check, play two tracks with different covers and confirm the colors
+change. Pause and resume, seek within a track, then try changing tracks.
+Switch to a preview and back to verify that live updates resume.
+
+## Source guide
+
+| File | Responsibility |
+| --- | --- |
+| `src/Widget.cs` | Entry point, window, timers, menu and input |
+| `src/Playback.cs` | Windows media sessions, artwork loading and playback commands |
+| `src/Palette.cs` | Color sampling, clustering, contrast and transitions |
+| `src/Rendering.cs` | WPF drawing, animated waves and controls |
+| `src/Preview.cs` | Locally drawn sample covers and demo tracks |
+| `tests/PreviewTest.cs` | Offline visual regression checks |
+
+Ripple samples a 40 by 40 pixel copy of each cover and groups similar colors
+into five clusters. The largest cluster sets the surface color. Brightness
+and saturation help select contrasting text and an accent for the controls.
+The widget blends toward the new palette while the track plays.
+
+Ripple processes artwork in memory. It does not save listening history or
+contact a Spotify web API. This is an independent project unaffiliated with Spotify.
