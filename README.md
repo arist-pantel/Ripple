@@ -8,7 +8,13 @@ your existing sign-in. No Spotify developer account or API keys are needed.
 
 ![Undertow preview with turquoise controls and a deep blue background](docs/Undertow.png)
 
-## Run Ripple
+## Install Ripple
+
+Download [RippleSetup.exe](https://github.com/arist-pantel/Ripple/releases/latest/download/RippleSetup.exe)
+from the latest release. Run it and choose whether Ripple should launch at sign-in
+(enabled by default). Setup adds Ripple to the Start menu for your Windows account.
+The installer is unsigned. To uninstall, find Ripple in **Settings > Apps**.
+
 
 Use 64-bit Windows 10 version 1809 or later, or Windows 11, with .NET Framework 4.8.
 Start a song in the Spotify desktop app, then open `Ripple.exe`. Ripple looks
@@ -26,6 +32,8 @@ download **Ripple-Windows** from a successful GitHub Actions run and extract it.
 | Resize or keep on top | Right-click the widget or click the three dots |
 | Try a theme without Spotify | Choose either preview in the menu |
 | Leave preview mode | Choose **Connect to Spotify** |
+| Start automatically | Right-click the widget and toggle **Launch at sign-in** |
+| Hide or restore | Click the tray icon, or launch Ripple again to restore it |
 | Quit | Press Escape with Ripple focused or choose **Exit Ripple** |
 
 If the widget keeps waiting, start playback on this PC and choose **Connect to
@@ -49,6 +57,16 @@ From the repository root in PowerShell, run
 The executable is self-contained apart from Windows and .NET Framework.
 The build script and SDK are only needed for development.
 
+Ripple remembers the monitor and relative position after a drag. If that monitor is disconnected, Ripple uses the primary display until it returns. Dragging the widget to a new location updates the preference. Monitor identification can change when switching docks or ports.
+
+Ripple saves size, position and the always-on-top preference in `%LOCALAPPDATA%\Ripple\layout.txt`. The tray icon and Windows integration live in `src/Desktop.cs`.
+
+## Build the installer
+
+Install Inno Setup 6 and run `.\build.ps1 -Test -Installer`. Use `-Iscc` to specify
+a custom compiler path. The installer script is `installer/Ripple.iss` and the
+release asset is `bin/RippleSetup.exe`.
+
 ## Check a change
 
 Run `.\build.ps1 -Test` to compile the app and compare the two offline preview
@@ -63,6 +81,7 @@ Switch to a preview and back to verify that live updates resume.
 
 | File | Responsibility |
 | --- | --- |
+| `src/Placement.cs` | Monitor selection, layout storage and display changes |
 | `src/Widget.cs` | Entry point, window, timers, menu and input |
 | `src/Playback.cs` | Windows media sessions, artwork loading and playback commands |
 | `src/Palette.cs` | Color sampling, clustering, contrast and transitions |

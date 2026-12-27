@@ -26,7 +26,18 @@ namespace Ripple
         [STAThread]
         private static void Main()
         {
-            new Application().Run(new Widget());
+            bool first;
+            using (var instance = new System.Threading.Mutex(true, @"Local\Ripple.AristPantel.Widget", out first))
+            {
+                if (!first)
+                {
+                    System.Threading.EventWaitHandle signal;
+                    if (System.Threading.EventWaitHandle.TryOpenExisting(ShowEvent, out signal))
+                        using (signal) signal.Set();
+                    return;
+                }
+                new Application().Run(new Widget());
+            }
         }
 
         private Widget()
@@ -39,6 +50,7 @@ namespace Ripple
             Width = DesignWidth;
             Height = DesignHeight;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            RestoreLayout();
             ResetTrack();
             BuildMenu();
             MouseLeftButtonDown += HandleClick;
@@ -49,6 +61,7 @@ namespace Ripple
             };
             Loaded += (sender, e) =>
             {
+                InitializeDesktop();
                 StartTimer(1000, Poll);
                 StartTimer(40, Animate);
                 Poll();
@@ -99,15 +112,19 @@ namespace Ripple
             });
             AddItem("Preview warm palette", () => ShowPreview(true));
             AddItem("Preview cool palette", () => ShowPreview(false));
-            AddItem("Toggle always on top", () => Topmost = !Topmost);
+            AddItem("Toggle always on top", () => { Topmost = !Topmost; SaveLayout(); });
             foreach (double scale in new[] { .8, 1, 1.25, 1.5 })
             {
                 AddItem("Size " + scale * 100 + "%", () =>
                 {
+                    selectedScale = scale;
                     Width = DesignWidth * scale;
                     Height = DesignHeight * scale;
+                    KeepVisible();
+                    SaveLayout();
                 });
             }
+            AddDesktopItems();
             AddItem("Exit Ripple", Close);
         }
 
@@ -125,7 +142,11 @@ namespace Ripple
             else if (y >= 96 && y < 149 && x > 184 && x < 420)
                 Send(x < 262 ? Command.Previous : x < 342 ? Command.Toggle : Command.Next);
             else
+            {
                 DragMove();
+                KeepVisible();
+                SaveLayout(true);
+            }
         }
     }
 }
