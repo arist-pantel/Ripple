@@ -44,6 +44,8 @@ namespace Ripple
         {
             Title = "Ripple";
             WindowStyle = WindowStyle.None;
+            // Ripple is controlled through its notification-area icon.
+            ShowInTaskbar = false;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             ResizeMode = ResizeMode.NoResize;
