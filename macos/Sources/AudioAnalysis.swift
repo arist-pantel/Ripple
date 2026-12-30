@@ -6,7 +6,12 @@ struct AudioFrame {
     static let silent = AudioFrame(bands: Array(repeating: 0, count: 12), bass: 0, level: 0, beat: 0)
 
     static func demo(_ phase: Double) -> Self {
-        let bands = (0..<12).map { i in 0.15 + 0.7 * abs(sin(phase * 2 + Double(i) * 0.63)) / (1 + Double(i) * 0.07) }
+        var bands: [Double] = []
+        for i in 0..<12 {
+            let index = Double(i)
+            let wave = abs(sin(phase * 2 + index * 0.63))
+            bands.append(0.15 + 0.7 * wave / (1 + index * 0.07))
+        }
         let beat = pow(0.5 + 0.5 * sin(phase * 3), 4)
         return AudioFrame(bands: bands, bass: 0.25 + 0.65 * beat, level: 0.45, beat: beat)
     }
