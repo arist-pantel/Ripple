@@ -7,7 +7,16 @@ APP="$PWD/dist/Ripple.app"
 PID=$!
 for i in {1..35}; do
   if ! kill -0 "$PID" 2>/dev/null; then
-    wait "$PID"; cat dist/smoke/app.log; cat dist/smoke/smoke-result.txt
+    code=0
+    wait "$PID" || code=$?
+    cat dist/smoke/app.log
+    if [[ "$code" -ne 0 ]]; then
+      sleep 2
+      find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'Ripple*' -mmin -5 -print -exec head -c 24000 '{}' \; 2>/dev/null || true
+      echo "Ripple exited with code $code"
+      exit "$code"
+    fi
+    cat dist/smoke/smoke-result.txt
     grep -q '^PASS:' dist/smoke/smoke-result.txt
     exit 0
   fi
