@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   macos-build:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -17,13 +17,13 @@ jobs:
         run: bash macos/test.sh
       - name: Compile universal app and verify its signature
         run: bash macos/build.sh
-      - name: Launch exact test app in offline preview mode
-        run: bash macos/smoke.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Ripple-macOS-Universal
           path: macos/dist/Ripple-macOS-Universal.zip
           if-no-files-found: error
+      - name: Launch exact test app in offline preview mode
+        run: bash macos/smoke.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Ripple-macOS-Preview
