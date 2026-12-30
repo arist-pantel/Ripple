@@ -49,7 +49,7 @@ final class RippleAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
         let window=FloatingPanel(contentRect:NSRect(origin:.zero,size:size),
             styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         window.title="Ripple"
-        window.isOpaque=false; window.backgroundColor=.clear; window.hasShadow=true
+        window.isOpaque=false; window.backgroundColor = .clear; window.hasShadow=true
         window.isFloatingPanel=true; window.hidesOnDeactivate=false; window.becomesKeyOnlyIfNeeded=true
         window.level=topmost ? .floating:.normal
         window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
