@@ -46,6 +46,7 @@ namespace Ripple
             WindowStyle = WindowStyle.None;
             // Ripple is controlled through its notification-area icon.
             ShowInTaskbar = false;
+            SourceInitialized += (sender, e) => KeepOutOfSwitcher();
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             ResizeMode = ResizeMode.NoResize;
@@ -64,12 +65,17 @@ namespace Ripple
             };
             Loaded += (sender, e) =>
             {
+                KeepOutOfSwitcher();
                 InitializeDesktop();
                 pollTimer = StartTimer(1000, Poll);
                 animationTimer = StartTimer(studioSettings.LowPower ? 80 : 40, Animate);
                 Poll();
             };
-            IsVisibleChanged += (sender, e) => { if (!IsVisible) audio.SetActive(false); };
+            IsVisibleChanged += (sender, e) =>
+            {
+                if (!IsVisible) audio.SetActive(false);
+                else KeepOutOfSwitcher();
+            };
             Closed += (sender, e) =>
             {
                 if (pollTimer != null) pollTimer.Stop();

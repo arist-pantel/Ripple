@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -57,11 +59,51 @@ namespace Ripple
             AddItem("Hide to tray", Hide);
         }
 
+        private const int ExtendedStyle = -20;
+        private const long ToolWindow = 0x00000080L;
+        private const long AppWindow = 0x00040000L;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong32(IntPtr handle, int index);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr GetWindowLong64(IntPtr handle, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong32(IntPtr handle, int index, int value);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern IntPtr SetWindowLong64(IntPtr handle, int index, IntPtr value);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int width, int height, uint flags);
+
+        internal static long ReadExtendedStyle(IntPtr handle)
+        {
+            return IntPtr.Size == 8 ? GetWindowLong64(handle, ExtendedStyle).ToInt64() : GetWindowLong32(handle, ExtendedStyle);
+        }
+
+        // WPF's ShowInTaskbar alone is not sufficient for every Windows switcher.
+        // Mark only the floating widget as a tool window; do not make it non-activating.
+        private void KeepOutOfSwitcher()
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero) return;
+            long previous = ReadExtendedStyle(handle);
+            long next = (previous | ToolWindow) & ~AppWindow;
+            if (next == previous) return;
+            if (IntPtr.Size == 8) SetWindowLong64(handle, ExtendedStyle, new IntPtr(next));
+            else SetWindowLong32(handle, ExtendedStyle, unchecked((int)next));
+
+            // Flush cached shell/frame styles without moving, resizing or activating the widget.
+            const uint frameChanged = 0x0020, noMove = 0x0002, noSize = 0x0001, noZOrder = 0x0004, noActivate = 0x0010;
+            SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, frameChanged | noMove | noSize | noZOrder | noActivate);
+            if ((ReadExtendedStyle(handle) & (ToolWindow | AppWindow)) != ToolWindow)
+                System.Diagnostics.Debug.WriteLine("Could not apply Ripple tool-window style.");
+        }
+
         private void Reveal()
         {
             Show();
             WindowState = WindowState.Normal;
             KeepVisible();
+            KeepOutOfSwitcher();
             Activate();
         }
 

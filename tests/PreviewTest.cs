@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Collections.Generic;
 using System.Windows.Media.Imaging;
 
@@ -11,6 +12,33 @@ namespace Ripple
 {
     internal sealed partial class Widget
     {
+        internal static void TestSwitcherStyle()
+        {
+            var widget = new Widget();
+            try
+            {
+                IntPtr handle = new WindowInteropHelper(widget).EnsureHandle();
+                long style = ReadExtendedStyle(handle);
+                if (widget.ShowInTaskbar || (style & (ToolWindow | AppWindow)) != ToolWindow)
+                    throw new InvalidOperationException("Widget must have tool-window style and no app-window flag.");
+                if ((style & 0x08000000) != 0)
+                    throw new InvalidOperationException("Widget must remain interactive (not WS_EX_NOACTIVATE).");
+                Console.WriteLine("Widget shell style verified: 0x{0:X}", style);
+            }
+            finally { widget.Close(); }
+
+            var editor = new StudioWindow(new StudioSettings(), value => {}, () => "Off");
+            try
+            {
+                IntPtr handle = new WindowInteropHelper(editor).EnsureHandle();
+                long style = ReadExtendedStyle(handle);
+                if (!editor.ShowInTaskbar || (style & ToolWindow) != 0)
+                    throw new InvalidOperationException("Studio must remain a normal switchable window.");
+                Console.WriteLine("Studio shell style verified: 0x{0:X}", style);
+            }
+            finally { editor.CloseForExit(); }
+        }
+
         internal static bool MatchesPreview(bool warmColors, string name)
         {
             var window = new Widget();
@@ -177,6 +205,7 @@ namespace Ripple
         private static int Main()
         {
             StudioTest.Run();
+            Widget.TestSwitcherStyle();
             TestStudioRendering();
             TestBeatRendering();
             bool warm = Widget.MatchesPreview(true, "Afterglow");

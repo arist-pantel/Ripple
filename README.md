@@ -107,6 +107,9 @@ uses its own matching dark controls, rounded panels and slim scrollbars.
 - **Track transitions:** Original, Crossfade, Slide, Ripple and Dissolve presets.
   Combine effects and set the duration and easing.
 
+The floating widget stays out of Alt+Tab and the taskbar; Studio remains a normal
+switchable window. Use the tray icon to restore the widget.
+
 The preview uses locally drawn sample covers and synthetic animation values, not
 Spotify audio. **Apply** saves and activates both tabs. **Save template** adds
 a named user preset to the draft; apply to persist it. Reset a tab to the
