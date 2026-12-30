@@ -128,7 +128,9 @@ namespace Ripple
 
         private static void SaveStudioPreview(FrameworkElement root, string name)
         {
-            int width = (int)root.ActualWidth, height = (int)root.ActualHeight;
+            // Render the full arranged area, including the root's outer margins.
+            int width = (int)Math.Ceiling(root.ActualWidth + root.Margin.Left + root.Margin.Right);
+            int height = (int)Math.Ceiling(root.ActualHeight + root.Margin.Top + root.Margin.Bottom);
             if (width < 700 || height < 400) throw new InvalidOperationException("Studio preview did not lay out");
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(root);

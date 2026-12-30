@@ -130,6 +130,8 @@ namespace Ripple
     </Style>
     <Style x:Key=""StudioScrollBar"" TargetType=""{x:Type ScrollBar}"">
         <Setter Property=""Width"" Value=""9""/>
+        <Setter Property=""MinWidth"" Value=""0""/>
+        <Setter Property=""MinHeight"" Value=""0""/>
         <Setter Property=""Background"" Value=""Transparent""/>
         <Setter Property=""Focusable"" Value=""False""/>
         <Setter Property=""Template""><Setter.Value>
