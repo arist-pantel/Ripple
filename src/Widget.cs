@@ -36,11 +36,11 @@ namespace Ripple
                         using (signal) signal.Set();
                     return;
                 }
-                new Application().Run(new Widget());
+                new Application().Run(new Widget(true));
             }
         }
 
-        private Widget()
+        private Widget(bool useSavedSettings = false)
         {
             Title = "Ripple";
             WindowStyle = WindowStyle.None;
@@ -53,6 +53,7 @@ namespace Ripple
             Height = DesignHeight;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             RestoreLayout();
+            if (useSavedSettings) studioSettings = StudioSettings.Load();
             ResetTrack();
             BuildMenu();
             MouseLeftButtonDown += HandleClick;
@@ -64,27 +65,43 @@ namespace Ripple
             Loaded += (sender, e) =>
             {
                 InitializeDesktop();
-                StartTimer(1000, Poll);
-                StartTimer(40, Animate);
+                pollTimer = StartTimer(1000, Poll);
+                animationTimer = StartTimer(studioSettings.LowPower ? 80 : 40, Animate);
                 Poll();
+            };
+            IsVisibleChanged += (sender, e) => { if (!IsVisible) audio.SetActive(false); };
+            Closed += (sender, e) =>
+            {
+                if (pollTimer != null) pollTimer.Stop();
+                if (animationTimer != null) animationTimer.Stop();
+                if (studio != null) studio.CloseForExit();
+                audio.Dispose();
             };
         }
 
-        private static void StartTimer(int milliseconds, Action callback)
+        private DispatcherTimer pollTimer, animationTimer;
+        private static DispatcherTimer StartTimer(int milliseconds, Action callback)
         {
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
             timer.Tick += (sender, e) => callback();
             timer.Start();
+            return timer;
         }
 
         private void Animate()
         {
+            audio.SetActive(IsVisible && playing && !preview && studioSettings.Visual.Reactive
+                && studioSettings.Visual.Effects.Exists(e => e.Enabled));
+            if (!IsVisible) { FinishTransition(); return; }
+            double step = studioSettings.LowPower ? .064 : .032;
             if (playing)
             {
-                phase += .032;
-                if (preview) progress = (progress + .0002) % 1;
+                phase += step;
+                if (preview) progress = (progress + (studioSettings.LowPower ? .0004 : .0002)) % 1;
             }
-            if (palette.AnimateTowards(target) || playing) InvalidateVisual();
+            bool transitioning = UpdateTransition();
+            if (((!transitioning || !studioSettings.Transition.Effects.Exists(e => e.Enabled && e.Kind == "Accent morph")) &&
+                palette.AnimateTowards(target)) || playing || transitioning) InvalidateVisual();
         }
 
         private void Notify(string message)
@@ -112,6 +129,7 @@ namespace Ripple
                 ResetTrack();
                 Poll();
             });
+            AddItem("Ripple Studio…", OpenStudio);
             AddItem("Preview warm palette", () => ShowPreview(true));
             AddItem("Preview cool palette", () => ShowPreview(false));
             AddItem("Toggle always on top", () => { Topmost = !Topmost; SaveLayout(); });

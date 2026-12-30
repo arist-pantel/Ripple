@@ -26,7 +26,8 @@ if ($LASTEXITCODE) { throw 'Ripple build failed.' }
 Write-Host "Built $bin\Ripple.exe"
 
 if ($Test) {
-    & $compiler /nologo /target:exe /main:Ripple.PreviewTest "/out:$bin\PreviewTest.exe" @references @sources "$PSScriptRoot\tests\PreviewTest.cs"
+    $testSources = (Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*.cs').FullName
+    & $compiler /nologo /target:exe /main:Ripple.PreviewTest "/out:$bin\PreviewTest.exe" @references @sources @testSources
     if ($LASTEXITCODE) { throw 'Test build failed.' }
     & "$bin\PreviewTest.exe"
     if ($LASTEXITCODE) { throw 'Preview test failed.' }

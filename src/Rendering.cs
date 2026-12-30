@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using System.Linq;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Media;
 
@@ -16,13 +18,37 @@ namespace Ripple
         {
             base.OnRender(canvas);
             canvas.PushTransform(new ScaleTransform(Width / DesignWidth, Height / DesignHeight));
+            new WidgetRenderer {
+                palette = palette, Cover = cover ?? pendingCover, OldCover = previousCover, Title = title,
+                Artist = DateTime.Now < noticeUntil ? notice : artist, Playing = playing,
+                Phase = phase, Progress = progress, Settings = studioSettings,
+                TransitionProgress = transitionProgress, Audio = CurrentAudio()
+            }.Draw(canvas, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            canvas.Pop();
+        }
+    }
+
+    internal sealed class WidgetRenderer
+    {
+        internal Palette palette;
+        internal BitmapSource Cover, OldCover;
+        internal string Title, Artist;
+        internal bool Playing;
+        internal double Phase, Progress, TransitionProgress = 1;
+        internal StudioSettings Settings;
+        internal AudioFrame Audio;
+        private double dpi;
+        private static SolidColorBrush Solid(Color color) { return new SolidColorBrush(color); }
+
+        internal void Draw(DrawingContext canvas, double pixelsPerDip)
+        {
+            dpi = pixelsPerDip;
             DrawBackground(canvas);
             DrawCover(canvas);
-            DrawLabel(canvas, title, 165, 11, 24, true);
-            DrawLabel(canvas, DateTime.Now < noticeUntil ? notice : artist, 166, 45, 16, false);
+            DrawLabel(canvas, Title, 165, 11, 24, true);
+            DrawLabel(canvas, Artist, 166, 45, 16, false);
             DrawLabel(canvas, "...", 426, 6, 18, false);
             DrawControls(canvas);
-            canvas.Pop();
         }
 
         private void DrawLabel(DrawingContext canvas, string value, double x, double y, double size, bool bold)
@@ -30,7 +56,7 @@ namespace Ripple
             var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal,
                 bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
             var label = new FormattedText(value ?? "", CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, face, size, Solid(palette.Text), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                FlowDirection.LeftToRight, face, size, Solid(palette.Text), dpi);
             label.MaxTextWidth = bold ? 254 : 282;
             label.MaxLineCount = 1;
             label.Trimming = TextTrimming.CharacterEllipsis;
@@ -44,33 +70,144 @@ namespace Ripple
             canvas.PushClip(frame);
             canvas.DrawGeometry(new LinearGradientBrush(palette.Surface, tint, 45), null, frame);
 
-            // Offset translucent curves to form the soft ribbon behind the controls.
-            for (int layer = 0; layer < 10; layer++)
+            foreach (var effect in Settings.Visual.Effects)
+                if (effect.Enabled) DrawEffect(canvas, effect, false);
+            if (TransitionProgress < 1)
+                foreach (var effect in Settings.Transition.Effects)
+                    if (effect.Enabled) DrawEffect(canvas, effect, true);
+            canvas.Pop();
+            var border = Solid(Palette.Mix(palette.Surface, palette.Text, .25));
+            canvas.DrawGeometry(null, new Pen(border, 1), frame);
+        }
+
+        private void OriginalRibbon(DrawingContext canvas, Effect effect)
+        {
+            int layers = Math.Max(1, Math.Min(Settings.LowPower ? 6 : 24, effect.Count * 2));
+            for (int layer = 0; layer < layers; layer++)
             {
                 var path = new StreamGeometry();
                 using (var curve = path.Open())
                 {
                     curve.BeginFigure(new Point(120, 98 + layer * 2), false, false);
-                    double offset = Math.Sin(phase + layer * .19) * 29;
+                    double offset = Math.Sin(Phase * effect.Speed + layer * .19) * 29 * effect.Strength / .55;
                     curve.BezierTo(new Point(250, 204 + offset), new Point(339, 33 - offset),
                         new Point(480, 79 + layer * 3), true, false);
                 }
                 var brush = Solid(palette.Accent);
-                brush.Opacity = .055 + layer * .012;
-                canvas.DrawGeometry(null, new Pen(brush, 12 - layer), path);
+                brush.Opacity = Math.Min(1, (.055 + layer * .012) * effect.Opacity / .65);
+                canvas.DrawGeometry(null, new Pen(brush, Math.Max(.5, (12 - layer) * effect.Thickness / 2)), path);
             }
-            canvas.Pop();
-            var border = Solid(Palette.Mix(palette.Surface, palette.Text, .25));
-            canvas.DrawGeometry(null, new Pen(border, 1), frame);
+        }
+
+        private void DrawEffect(DrawingContext canvas, Effect e, bool transition)
+        {
+            double t = StudioSettings.Ease(TransitionProgress, Settings.Transition.Easing);
+            double envelope = transition ? Math.Sin(Math.PI * t) : 1;
+            double p = Phase * e.Speed;
+            double strength = e.Strength * envelope, opacity = e.Opacity * envelope;
+            int count = Settings.LowPower ? Math.Min(e.Count, 8) : e.Count;
+            var brush = Solid(palette.Accent);
+            switch (e.Kind)
+            {
+                case "Original ribbon": OriginalRibbon(canvas, e); break;
+                case "Wave lines":
+                    for (int line = 0; line < count; line++)
+                    {
+                        var path = new StreamGeometry();
+                        using (var curve = path.Open())
+                        {
+                            curve.BeginFigure(new Point(140, 80 + line * 3), false, false);
+                            for (int x = 140; x <= 480; x += Settings.LowPower ? 16 : 8)
+                            {
+                                double y = 80 + (line - count / 2.0) * 4 + Math.Sin(x / 45.0 + p + line * .35) *
+                                    (9 + 25 * strength) * (Settings.Visual.Reactive ? .35 + Audio.Bass : 1);
+                                curve.LineTo(new Point(x, y), true, false);
+                            }
+                        }
+                        brush = Solid(palette.Accent); brush.Opacity = opacity * .45;
+                        canvas.DrawGeometry(null, new Pen(brush, e.Thickness), path);
+                    }
+                    break;
+                case "Spectrum":
+                    for (int i = 0; i < count; i++)
+                    {
+                        int band = i * Audio.Bands.Length / count;
+                        double height = 4 + 66 * Audio.Bands[band] * strength;
+                        brush = Solid(palette.Accent); brush.Opacity = opacity * .5;
+                        double step = 305.0 / count;
+                        canvas.DrawRoundedRectangle(brush, null, new Rect(150 + i * step, 153 - height,
+                            Math.Min(step - .5, Math.Max(1, step * e.Thickness / 3)), height), 3, 3);
+                    }
+                    break;
+                case "Soft glow":
+                case "Beat pulse":
+                    double amount = e.Kind == "Beat pulse" ? (Settings.Visual.Reactive ? Audio.Bass :
+                        Playing ? .25 + .65 * Math.Pow(.5 + .5 * Math.Sin(p * 3), 4) : 0) : .45 + .15 * Math.Sin(p);
+                    var glow = new RadialGradientBrush(palette.Accent, Color.FromArgb(0, palette.Accent.R, palette.Accent.G, palette.Accent.B));
+                    glow.Opacity = Math.Min(.5, opacity * strength * amount);
+                    canvas.DrawEllipse(glow, null, new Point(320, 80), 165, 74);
+                    break;
+                case "Particles":
+                    brush.Opacity = opacity * .45;
+                    for (int i = 0; i < count; i++)
+                    {
+                        double x = 151 + ((i * 97.31 + p * 22) % 304);
+                        double y = 15 + ((i * 43.7 + 16 * Math.Sin(p + i)) % 125 + 125) % 125;
+                        double radius = .6 + e.Thickness * (.2 + strength * .7);
+                        canvas.DrawEllipse(brush, null, new Point(x, y), radius, radius);
+                    }
+                    break;
+                case "Ripple sweep":
+                    brush.Opacity = opacity * .45;
+                    for (int i = 0; i < count; i++)
+                    {
+                        double radius = Math.Max(0, (t * 1.4 - i * .06) * 380);
+                        if (radius > 0) canvas.DrawEllipse(null, new Pen(brush, e.Thickness), new Point(80, 80), radius, radius);
+                    }
+                    break;
+                case "Soft flash":
+                    // Soft low-frequency accent pulse, never a bright or full-screen strobe.
+                    double wave = transition ? envelope : .5 + .5 * Math.Sin(Phase * Math.Min(2, e.Speed));
+                    brush.Opacity = Math.Min(.10, opacity * strength * wave * .15);
+                    canvas.DrawRectangle(brush, null, new Rect(150, 0, 310, 160));
+                    break;
+            }
         }
 
         private void DrawCover(DrawingContext canvas)
         {
             var bounds = new Rect(13, 13, 134, 134);
             canvas.PushClip(new RectangleGeometry(bounds, 13, 13));
-            if (cover != null)
+            if (Cover != null)
             {
-                canvas.DrawImage(cover, bounds);
+                if (OldCover != null && TransitionProgress < 1)
+                {
+                    double t = StudioSettings.Ease(TransitionProgress, Settings.Transition.Easing);
+                    bool fade = HasTransition("Artwork crossfade"), slide = HasTransition("Artwork slide"), dissolve = HasTransition("Dissolve");
+                    if (fade || slide || dissolve)
+                    {
+                        canvas.DrawImage(OldCover, bounds);
+                        if (slide) canvas.PushTransform(new TranslateTransform((1 - t) * bounds.Width, 0));
+                        if (fade) canvas.PushOpacity(t);
+                        if (dissolve)
+                        {
+                            var tiles = new GeometryGroup();
+                            const int cells = 8;
+                            for (int y = 0; y < cells; y++)
+                                for (int x = 0; x < cells; x++)
+                                    if (((x * 19 + y * 37) % 64) / 64.0 < t)
+                                        tiles.Children.Add(new RectangleGeometry(new Rect(bounds.X + x * bounds.Width / cells,
+                                            bounds.Y + y * bounds.Height / cells, bounds.Width / cells, bounds.Height / cells)));
+                            canvas.PushClip(tiles);
+                        }
+                        canvas.DrawImage(Cover, bounds);
+                        if (dissolve) canvas.Pop();
+                        if (fade) canvas.Pop();
+                        if (slide) canvas.Pop();
+                    }
+                    else canvas.DrawImage(Cover, bounds);
+                }
+                else canvas.DrawImage(Cover, bounds);
             }
             else
             {
@@ -78,12 +215,17 @@ namespace Ripple
                 canvas.DrawRectangle(new LinearGradientBrush(tint, palette.Surface, 65), null, bounds);
                 for (int bar = 0; bar < 19; bar++)
                 {
-                    double height = 7 + Math.Abs(Math.Sin(bar * .55 + phase)) * 30;
+                    double height = 7 + Math.Abs(Math.Sin(bar * .55 + Phase)) * 30;
                     var rect = new Rect(24 + bar * 6, 80 - height, 3, height * 2);
                     canvas.DrawRoundedRectangle(Solid(palette.Accent), null, rect, 2, 2);
                 }
             }
             canvas.Pop();
+        }
+
+        private bool HasTransition(string kind)
+        {
+            return Settings.Transition.Effects.Any(e => e.Enabled && e.Kind == kind);
         }
 
         private static readonly Geometry PlayIcon = Geometry.Parse("M296,112 L311,122 296,132Z");
@@ -95,10 +237,10 @@ namespace Ripple
             var track = Solid(Palette.Mix(palette.Surface, palette.Text, .29));
             var accent = Solid(palette.Accent);
             canvas.DrawRoundedRectangle(track, null, new Rect(167, 81, 270, 5), 3, 3);
-            canvas.DrawRoundedRectangle(accent, null, new Rect(167, 81, 270 * progress, 5), 3, 3);
+            canvas.DrawRoundedRectangle(accent, null, new Rect(167, 81, 270 * Progress, 5), 3, 3);
             canvas.DrawEllipse(accent, null, new Point(302, 122), 22, 22);
             var ink = Solid(Palette.Brightness(palette.Accent) > 140 ? Colors.Black : Colors.White);
-            if (playing)
+            if (Playing)
             {
                 canvas.DrawRoundedRectangle(ink, null, new Rect(295, 113, 5, 18), 1, 1);
                 canvas.DrawRoundedRectangle(ink, null, new Rect(305, 113, 5, 18), 1, 1);

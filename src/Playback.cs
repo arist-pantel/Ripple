@@ -28,6 +28,8 @@ namespace Ripple
             title = "Waiting for Spotify";
             artist = "Play a song in the desktop app";
             cover = null;
+            pendingCover = null;
+            FinishTransition();
             trackKey = null;
             progress = 0;
             durationTicks = 0;
@@ -111,16 +113,19 @@ namespace Ripple
                 if (key != trackKey)
                 {
                     trackKey = key;
+                    pendingCover = studioSettings.Transition.Effects.Count == 0 ? null : cover;
+                    FinishTransition();
                     cover = null;
-                    target = Palette.Default();
+                    if (studioSettings.Transition.Effects.Count == 0) target = Palette.Default();
                 }
 
+                if (cover == null && media.Thumbnail == null) { pendingCover = null; target = Palette.Default(); }
                 if (cover == null && media.Thumbnail != null)
                 {
                     var image = await ReadCoverAsync(media.Thumbnail);
                     if (request != generation || image == null) return;
-                    cover = image;
-                    target = Palette.FromCover(image);
+                    SetArtwork(image, pendingCover);
+                    pendingCover = null;
                 }
             }
             catch (Exception error)

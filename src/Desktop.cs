@@ -73,6 +73,7 @@ namespace Ripple
                 icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Show Ripple", null, (sender, args) => Reveal());
+            menu.Items.Add("Ripple Studio…", null, (sender, args) => OpenStudio());
             menu.Items.Add("Hide Ripple", null, (sender, args) => Hide());
             menu.Items.Add("Exit Ripple", null, (sender, args) => Close());
             tray = new Forms.NotifyIcon { Text = "Ripple", Icon = icon, ContextMenuStrip = menu, Visible = true };

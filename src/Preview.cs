@@ -21,6 +21,13 @@ namespace Ripple
             title = warm ? "Afterglow" : "Undertow";
             artist = warm ? "June Vale" : "Finn Lane";
 
+            pendingCover = null;
+            SetArtwork(CreatePreviewCover(warm), cover);
+            InvalidateVisual();
+        }
+
+        internal static BitmapSource CreatePreviewCover(bool warm)
+        {
             // Generate sample covers locally and use the same palette pipeline as live music.
             Color shadow = Palette.Hex(warm ? "391128" : "022F40");
             Color sky = Palette.Hex(warm ? "FFBE98" : "D2FFF9");
@@ -41,9 +48,8 @@ namespace Ripple
 
             var bitmap = new RenderTargetBitmap(160, 160, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
-            cover = bitmap;
-            target = Palette.FromCover(cover);
-            InvalidateVisual();
+            bitmap.Freeze();
+            return bitmap;
         }
     }
 }

@@ -96,3 +96,43 @@ The widget blends toward the new palette while the track plays.
 
 Ripple processes artwork in memory. It does not save listening history or
 contact a Spotify web API. This is an independent project unaffiliated with Spotify.
+
+## Ripple Studio
+
+Open **Ripple Studio** from the widget menu or notification-area icon.
+
+- **Visualiser:** Original, Wave, Spectrum, Pulse, Minimal and Particles presets.
+  Add up to twelve effect layers, enable/disable, reorder, remove and tune them.
+- **Track transitions:** Original, Crossfade, Slide, Ripple and Dissolve presets.
+  Combine effects and set the duration and easing.
+
+The preview uses locally drawn sample covers and synthetic animation values, not
+Spotify audio. **Apply** saves and activates both tabs. **Save template** adds
+a named user preset to the draft; apply to persist it. Reset a tab to the
+original layout without losing saved templates. The default configuration uses
+the existing ribbon and original track-change behaviour.
+Settings are stored separately from layout in `%LOCALAPPDATA%\Ripple\studio.xml`.
+
+**React to real system audio** is optional and disabled by default. When enabled
+and the widget is visible while Spotify plays, Ripple uses Windows WASAPI
+loopback to calculate twelve frequency bands, bass and RMS level in memory.
+This reads the default speaker output (possibly including other applications),
+not exclusively Spotify or the microphone. Ripple does not record, retain or
+upload audio. Capture stops when hidden, paused, switched to preview or disabled;
+unavailable output devices fall back to procedural visuals. The studio sample
+preview never starts audio capture. Low-performance mode halves the redraw
+frequency and limits rendering within each effect. Soft flash is deliberately
+restricted to a gentle accent pulse rather than a bright or rapid strobe.
+The feature retains .NET Framework 4.8 and adds no external runtime packages.
+
+Run `build.ps1 -Test` to check original preview regressions, template/settings
+validation, render checks and synthetic signal frequency analysis. On Windows,
+also check: launch Studio from the tray and widget; preview and apply every
+preset; save/reload/delete a custom template; switch tabs without losing edits;
+restart Ripple; change tracks while paused/playing; hide and restore; enable
+audio mode with Spotify then change the default output device; confirm fallback
+and that capture stops on hide/pause.
+
+Studio source: `StudioWindow.cs` (editor), `StudioPreview.cs` (shared renderer
+preview), `StudioSettings.cs` (templates/storage), `WidgetStudio.cs`
+(integration), `AudioAnalysis.cs` (FFT), `Loopback.cs` (Windows audio input).
