@@ -6,14 +6,15 @@ namespace Ripple
     internal sealed class AudioFrame
     {
         internal readonly double[] Bands;
-        internal readonly double Bass, Level;
-        internal AudioFrame(double[] bands, double bass, double level) { Bands = bands; Bass = bass; Level = level; }
-        internal static readonly AudioFrame Silent = new AudioFrame(new double[12], 0, 0);
+        internal readonly double Bass, Level, Beat;
+        internal AudioFrame(double[] bands, double bass, double level, double beat) { Bands = bands; Bass = bass; Level = level; Beat = beat; }
+        internal static readonly AudioFrame Silent = new AudioFrame(new double[12], 0, 0, 0);
         internal static AudioFrame Demo(double phase)
         {
             var bands = new double[12];
             for (int i = 0; i < bands.Length; i++) bands[i] = .15 + .7 * Math.Abs(Math.Sin(phase * 2 + i * .63)) / (1 + i * .07);
-            return new AudioFrame(bands, .25 + .65 * Math.Pow(.5 + .5 * Math.Sin(phase * 3), 4), .45);
+            double beat = Math.Pow(.5 + .5 * Math.Sin(phase * 3), 4);
+            return new AudioFrame(bands, .25 + .65 * beat, .45, beat);
         }
     }
     internal sealed class AudioAnalyzer
@@ -23,6 +24,7 @@ namespace Ripple
         private readonly double[] smooth = new double[12];
         private int written, cursor;
         private double bass, level;
+        private readonly BeatFollower beatFollower = new BeatFollower();
         internal AudioAnalyzer()
         {
             for (int i = 0; i < Size; i++) window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / (Size - 1));
@@ -78,9 +80,35 @@ namespace Ripple
             for (int i = 0; i < bands.Length; i++)
                 bands[i] = smooth[i] = Smooth(smooth[i], Math.Min(1, Math.Sqrt(bands[i]) * 1.65));
             bass = Smooth(bass, Math.Min(1, Math.Sqrt(bassPeak) * 1.5));
-            level = Smooth(level, Math.Min(1, Math.Sqrt(sum / Size) * 2));
-            return new AudioFrame(bands, bass, level);
+            double rms = Math.Sqrt(sum / Size);
+            level = Smooth(level, Math.Min(1, rms * 2));
+            return new AudioFrame(bands, bass, level, beatFollower.Update(bassPeak, rms));
         }
         private static double Smooth(double before, double after) { return before + (after - before) * (after > before ? .65 : .25); }
+    }
+
+    // Low-frequency onset envelope: compare the fast energy with a moving baseline.
+    // Adaptive normalization helps quieter tracks; release keeps hits visible at 25/12.5 fps.
+    internal sealed class BeatFollower
+    {
+        private double fast, baseline, peak, pulse;
+
+        internal double Update(double bassMagnitude, double rms)
+        {
+            double energy = rms >= .0008 && bassMagnitude >= .0005
+                ? Math.Sqrt(Math.Min(1, bassMagnitude)) : 0;
+            double rise = Math.Max(0, energy - fast);
+            fast += (energy - fast) * (energy > fast ? .85 : .40);
+            peak = Math.Max(fast, peak * .975);
+            double reference = Math.Max(.025, Math.Max(peak * .30, baseline));
+            double contrast = Math.Min(1, Math.Max(0, (fast - baseline) / reference));
+            double onset = Math.Min(1, rise / Math.Max(.035, peak * .45));
+            baseline += (fast - baseline) * (fast > baseline ? .13 : .10);
+            double relative = Math.Min(1, fast / Math.Max(.035, peak));
+            double target = energy > 0 ? .18 * relative + .82 * Math.Max(contrast, onset) : 0;
+            pulse = Math.Max(target, pulse * .68);
+            if (pulse < .012) pulse = 0;
+            return pulse;
+        }
     }
 }

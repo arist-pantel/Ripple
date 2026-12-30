@@ -22,8 +22,8 @@ namespace Ripple
         private bool transitions, changing, dirty, audioApplied;
         private int selected = -1;
         private string chosen;
-        private static readonly Brush BackgroundInk = Ink("111721"), PanelInk = Ink("1B2431"),
-            TextInk = Ink("F0F4FA"), Muted = Ink("A6B4C7"), Edge = Ink("344457");
+        private static readonly Brush BackgroundInk = Ink("101721"), PanelInk = Ink("1A2532"),
+            TextInk = Ink("F1F6FA"), Muted = Ink("A5B5C4"), Edge = Ink("304153"), Accent = Ink("77DCEB");
 
         private AnimationTemplate Current { get { return transitions ? draft.Transition : draft.Visual; } }
         private List<AnimationTemplate> Saved { get { return transitions ? draft.TransitionTemplates : draft.VisualTemplates; } }
@@ -34,35 +34,51 @@ namespace Ripple
         {
             draft = settings; apply = applySettings; audioStatus = readAudioStatus;
             audioApplied = settings.Visual.Reactive;
-            Title = "Ripple Studio"; Width = 1130; Height = 735; MinWidth = 850; MinHeight = 610;
+            Title = "Ripple Studio"; Width = 1130; Height = 735; MinWidth = 920; MinHeight = 640;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = BackgroundInk; Foreground = TextInk;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
-            var shell = new DockPanel { Margin = Pad(18), LastChildFill = true }; Content = shell;
+            StudioTheme.Apply(this);
+            var shell = new DockPanel { Margin = Pad(20), LastChildFill = true, Background = BackgroundInk }; Content = shell;
 
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 15) };
-            header.Children.Add(Heading("Ripple Studio", 24));
+            var header = new DockPanel { Margin = new Thickness(4, 0, 4, 17), LastChildFill = true };
+            var brand = new StackPanel { Orientation = Orientation.Horizontal };
+            var mark = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(12), Background = Ink("1D3A4B"),
+                Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            mark.Child = new System.Windows.Shapes.Path {
+                Data = Geometry.Parse("M2,15 C8,15 7,7 13,7 S18,18 24,18 S29,10 34,10"),
+                Stroke = Accent, StrokeThickness = 2.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Stretch = Stretch.Uniform, Margin = Pad(8)
+            };
+            brand.Children.Add(mark);
+            var brandText = new StackPanel(); brandText.Children.Add(Heading("Ripple Studio", 25));
+            brandText.Children.Add(Label("Make every beat yours", 12)); brand.Children.Add(brandText);
+            DockPanel.SetDock(brand, Dock.Left); header.Children.Add(brand);
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             visualTab = Btn("Visualiser", () => Switch(false)); transitionTab = Btn("Track transitions", () => Switch(true));
-            visualTab.Margin = new Thickness(24, 0, 6, 0); header.Children.Add(visualTab); header.Children.Add(transitionTab);
-            DockPanel.SetDock(header, Dock.Top); shell.Children.Add(header);
+            foreach (var tab in new[] { visualTab, transitionTab }) { tab.Padding = new Thickness(16, 9, 16, 9); tab.MinHeight = 38; tabs.Children.Add(tab); }
+            header.Children.Add(tabs); DockPanel.SetDock(header, Dock.Top); shell.Children.Add(header);
 
             var footer = new DockPanel { Margin = new Thickness(0, 15, 0, 0), LastChildFill = true };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            actions.Children.Add(Btn("Reset tab", Reset)); actions.Children.Add(Btn("Save template", SaveTemplate)); actions.Children.Add(Btn("Apply", Apply));
+            actions.Children.Add(Btn("Reset tab", Reset)); actions.Children.Add(Btn("Save template", SaveTemplate));
+            var applyButton = Btn("Apply to Ripple", Apply); applyButton.Background = Accent; applyButton.Foreground = Ink("10252E");
+            applyButton.BorderBrush = Accent; applyButton.FontWeight = FontWeights.SemiBold; applyButton.Padding = new Thickness(17, 8, 17, 8);
+            actions.Children.Add(applyButton);
             DockPanel.SetDock(actions, Dock.Right); footer.Children.Add(actions);
             status = Label("Changes are previewed here until you apply.", 12); status.VerticalAlignment = VerticalAlignment.Center; footer.Children.Add(status);
             DockPanel.SetDock(footer, Dock.Bottom); shell.Children.Add(footer);
 
             var body = new Grid();
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(215) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(225) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 280 });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
             shell.Children.Add(body);
 
             var left = new StackPanel(); left.Children.Add(Heading("Preset library", 18)); left.Children.Add(Label("Choose a starting style.", 12));
             left.Children.Add(templates); var leftPanel = Card(Scroll(left)); Grid.SetColumn(leftPanel, 0); body.Children.Add(leftPanel);
 
             var middle = new DockPanel { LastChildFill = true };
-            var top = new StackPanel(); top.Children.Add(Heading("Live preview", 18));
+            var top = new StackPanel(); top.Children.Add(Heading("Live preview", 20));
             hint = Label("Synthetic preview (no audio capture)", 12); top.Children.Add(hint);
             DockPanel.SetDock(top, Dock.Top); middle.Children.Add(top);
             var controls = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
@@ -79,7 +95,11 @@ namespace Ripple
             controls.Children.Add(Label("Optional: reads the default speaker output (including other apps) while Ripple is visible and Spotify plays. No microphone, recordings or uploads.", 11));
             DockPanel.SetDock(controls, Dock.Bottom); middle.Children.Add(controls);
             preview = new StudioPreview(draft);
-            middle.Children.Add(new Border { Background = Ink("0B1018"), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 12, 0, 0), Child = preview });
+            middle.Children.Add(new Border {
+                Background = new LinearGradientBrush(Palette.Hex("0D1621"), Palette.Hex("1D3445"), 65),
+                BorderBrush = Ink("304759"), BorderThickness = Pad(1), CornerRadius = new CornerRadius(14),
+                Margin = new Thickness(0, 12, 0, 0), Child = preview
+            });
             var middlePanel = Card(middle); Grid.SetColumn(middlePanel, 1); body.Children.Add(middlePanel);
 
             var right = new StackPanel(); right.Children.Add(Heading("Effects rack", 18)); right.Children.Add(Label("Toggle, reorder or remove layers.", 12));
@@ -95,7 +115,7 @@ namespace Ripple
             timer.Start(); Closed += (o, e) => timer.Stop();
             Closing += (o, e) =>
             {
-                if (dirty && MessageBox.Show(this, "Discard unapplied Studio changes?", "Ripple Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                if (dirty && !Confirm("Discard changes?", "Your unapplied edits will be lost.", "Discard", "Keep editing"))
                     e.Cancel = true;
             };
             Switch(false);
@@ -106,7 +126,9 @@ namespace Ripple
         private void Switch(bool transition)
         {
             transitions = transition; selected = -1; chosen = Current.Name;
-            visualTab.Background = transitions ? PanelInk : Ink("22516B"); transitionTab.Background = transitions ? Ink("22516B") : PanelInk;
+            visualTab.Background = transitions ? PanelInk : Ink("214759");
+            transitionTab.Background = transitions ? Ink("214759") : PanelInk;
+            visualTab.BorderBrush = transitions ? Edge : Accent; transitionTab.BorderBrush = transitions ? Accent : Edge;
             reactive.Visibility = transitions ? Visibility.Collapsed : Visibility.Visible;
             changing = true; reactive.IsChecked = draft.Visual.Reactive; changing = false;
             RefreshTemplates(); RefreshRack();
@@ -131,13 +153,13 @@ namespace Ripple
             {
                 var del = Btn("×", () =>
                 {
-                    if (MessageBox.Show(this, "Remove '" + template.Name + "' from your templates?", "Remove template", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    if (!Confirm("Remove template?", "Remove '" + template.Name + "' from your saved templates?", "Remove", "Cancel")) return;
                     Saved.Remove(template); Changed(); RefreshTemplates();
                 });
                 DockPanel.SetDock(del, Dock.Right); row.Children.Add(del);
             }
             var content = new StackPanel();
-            content.Children.Add(new TemplateThumbnail(template, transitions) { Height = 38, Margin = new Thickness(0, 0, 0, 3) });
+            content.Children.Add(new TemplateThumbnail(template, transitions) { Height = 52, Margin = new Thickness(0, 3, 0, 5) });
             content.Children.Add(Heading(template.Name, 14));
             content.Children.Add(Label(template.Effects.Count + " layers" + (template.Reactive ? " • Audio reactive" : ""), 11));
             var button = Btn("", () =>
@@ -148,7 +170,8 @@ namespace Ripple
                 if (transitions) preview.StartChange();
             });
             button.Content = content; button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            button.Background = chosen == template.Name ? Ink("22516B") : BackgroundInk;
+            button.Background = chosen == template.Name ? Ink("224454") : BackgroundInk;
+            button.BorderBrush = chosen == template.Name ? Accent : Edge; button.Padding = new Thickness(10, 7, 10, 7);
             row.Children.Add(button); templates.Children.Add(row);
         }
         private void RefreshRack()
@@ -161,13 +184,28 @@ namespace Ripple
                 var remove = Btn("×", () => { Current.Effects.RemoveAt(index); selected = -1; Changed(); RefreshRack(); });
                 var down = Btn("↓", () => Move(index, 1)); down.IsEnabled = i + 1 < Current.Effects.Count;
                 var up = Btn("↑", () => Move(index, -1)); up.IsEnabled = i > 0;
-                foreach (var button in new[] { remove, down, up }) { DockPanel.SetDock(button, Dock.Right); row.Children.Add(button); }
+                remove.ToolTip = "Remove " + effect.Kind; up.ToolTip = "Move up"; down.ToolTip = "Move down";
+                System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + effect.Kind);
+                System.Windows.Automation.AutomationProperties.SetName(up, "Move " + effect.Kind + " up");
+                System.Windows.Automation.AutomationProperties.SetName(down, "Move " + effect.Kind + " down");
+                foreach (var button in new[] { remove, down, up })
+                {
+                    button.Width = 26; button.MinHeight = 28; button.Padding = new Thickness(3);
+                    button.BorderThickness = new Thickness(0); button.Background = Brushes.Transparent; button.Foreground = Muted;
+                    DockPanel.SetDock(button, Dock.Right); row.Children.Add(button);
+                }
                 var enabled = Check("", effect.Enabled);
                 enabled.ToolTip = "Enable " + effect.Kind; DockPanel.SetDock(enabled, Dock.Left); row.Children.Add(enabled);
                 enabled.Checked += (o, e) => { effect.Enabled = true; Changed(); };
                 enabled.Unchecked += (o, e) => { effect.Enabled = false; Changed(); };
                 var choose = Btn(effect.Kind, () => { selected = index; RefreshRack(); });
-                choose.Background = i == selected ? Ink("22516B") : BackgroundInk; row.Children.Add(choose); rack.Children.Add(row);
+                choose.Background = Brushes.Transparent; choose.BorderThickness = new Thickness(0);
+                choose.HorizontalContentAlignment = HorizontalAlignment.Left; choose.Padding = new Thickness(5, 6, 3, 6);
+                choose.FontWeight = i == selected ? FontWeights.SemiBold : FontWeights.Normal;
+                row.Children.Add(choose);
+                rack.Children.Add(new Border { Background = i == selected ? Ink("233D4C") : BackgroundInk,
+                    BorderBrush = i == selected ? Accent : Edge, BorderThickness = Pad(1), CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(5, 2, 3, 2), Margin = new Thickness(0, 6, 0, 0), Child = row });
             }
             var addRow = new DockPanel { Margin = new Thickness(0, 10, 0, 3) };
             var list = new ComboBox { ItemsSource = transitions ? StudioSettings.TransitionKinds : StudioSettings.VisualKinds, SelectedIndex = 0,
@@ -216,10 +254,14 @@ namespace Ripple
         }
         private void SliderField(Panel host, string label, double min, double max, double value, Action<double> change, double step)
         {
-            var text = Label(label + "  " + value.ToString("0.##"), 12);
-            var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = step, IsSnapToTickEnabled = true, Margin = new Thickness(0, 2, 0, 8) };
-            slider.ValueChanged += (o, e) => { text.Text = label + "  " + e.NewValue.ToString("0.##"); change(e.NewValue); Changed(); };
-            host.Children.Add(text); host.Children.Add(slider);
+            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 2) };
+            var number = Label(value.ToString("0.##"), 12); number.Foreground = Accent; number.FontWeight = FontWeights.SemiBold;
+            DockPanel.SetDock(number, Dock.Right); row.Children.Add(number); row.Children.Add(Label(label, 12));
+            var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = step, IsSnapToTickEnabled = true,
+                IsMoveToPointEnabled = true, Margin = new Thickness(0, 0, 0, 5) };
+            System.Windows.Automation.AutomationProperties.SetName(slider, label);
+            slider.ValueChanged += (o, e) => { number.Text = e.NewValue.ToString("0.##"); change(e.NewValue); Changed(); };
+            host.Children.Add(row); host.Children.Add(slider);
         }
         private void Reset()
         {
@@ -228,14 +270,19 @@ namespace Ripple
         }
         private void SaveTemplate()
         {
-            var dialog = new Window { Title = "Save template", Owner = this, Width = 355, Height = 165,
-                ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            var panel = new StackPanel { Margin = Pad(16) };
-            panel.Children.Add(new TextBlock { Text = "Template name" });
-            var name = new TextBox { Text = Current.Name == "Original" ? "My template" : Current.Name + " custom", MaxLength = 40, Margin = new Thickness(0, 6, 0, 10) };
-            panel.Children.Add(name); var save = new Button { Content = "Save", IsDefault = true, MinHeight = 27 };
-            save.Click += (o, e) => { if (!String.IsNullOrWhiteSpace(name.Text)) dialog.DialogResult = true; };
-            panel.Children.Add(save); dialog.Content = panel;
+            var dialog = CreateDialog("Save template");
+            var panel = new StackPanel { Margin = Pad(22) };
+            panel.Children.Add(Heading("Name your template", 20));
+            panel.Children.Add(Label("Find it in your preset library after you apply.", 12));
+            string suggestion = Current.Name == "Original" ? "My template" : Current.Name + " custom";
+            var name = new TextBox { Text = suggestion.Substring(0, Math.Min(40, suggestion.Length)), MaxLength = 40,
+                Margin = new Thickness(0, 8, 0, 12), MinHeight = 36 };
+            panel.Children.Add(name);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = Btn("Cancel", () => dialog.DialogResult = false); cancel.IsCancel = true;
+            var save = Primary("Save", () => { if (!String.IsNullOrWhiteSpace(name.Text)) dialog.DialogResult = true; }); save.IsDefault = true;
+            buttons.Children.Add(cancel); buttons.Children.Add(save); panel.Children.Add(buttons); dialog.Content = panel;
+            dialog.Loaded += (o, e) => { name.Focus(); name.SelectAll(); };
             if (dialog.ShowDialog() != true) return;
             string title = name.Text.Trim();
             if (StudioSettings.Presets(transitions).Any(t => String.Equals(t.Name, title, StringComparison.OrdinalIgnoreCase)))
@@ -243,7 +290,7 @@ namespace Ripple
             var old = Saved.FirstOrDefault(t => String.Equals(t.Name, title, StringComparison.OrdinalIgnoreCase));
             if (old != null)
             {
-                if (MessageBox.Show(this, "Replace '" + title + "'?", "Save template", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                if (!Confirm("Replace template?", "A template named '" + title + "' already exists.", "Replace", "Cancel")) return;
                 Saved.Remove(old);
             }
             else if (Saved.Count >= 40) { status.Text = "Remove a template before saving another."; return; }
@@ -255,12 +302,10 @@ namespace Ripple
             // Selecting a reactive template alone does not grant system-output capture.
             if (draft.Visual.Reactive && !audioApplied)
             {
-                var choice = MessageBox.Show(this,
-                    "Enable live analysis of the default speaker output while Spotify plays and Ripple is visible? " +
-                    "Other apps playing through that output may also influence effects. No microphone, recordings or uploads. " +
-                    "Choose No to apply the template with procedural motion instead.",
-                    "Enable audio-reactive effects?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-                if (choice != MessageBoxResult.Yes)
+                bool choice = Confirm("Enable audio-reactive effects?",
+                    "Ripple will analyse the default speaker output while Spotify plays and the widget is visible. Other apps playing through the same output may influence effects. No microphone, recordings or uploads.",
+                    "Enable", "Use procedural");
+                if (!choice)
                 {
                     draft.Visual.Reactive = false;
                     changing = true; reactive.IsChecked = false; changing = false;
@@ -271,12 +316,41 @@ namespace Ripple
                 apply(draft); audioApplied = draft.Visual.Reactive; dirty = false;
                 status.Text = "Applied • Your settings are saved.";
             }
-            catch (Exception error) { MessageBox.Show(this, error.Message, "Could not apply Studio settings"); }
+            catch (Exception error) { Confirm("Could not apply settings", error.Message, "Dismiss", "Close"); }
         }
+
+        private Window CreateDialog(string title)
+        {
+            var dialog = new Window { Title = title, Owner = this, Width = 440, SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+                Background = BackgroundInk, Foreground = TextInk, FontFamily = FontFamily, FontSize = FontSize };
+            StudioTheme.Apply(dialog);
+            return dialog;
+        }
+        private static Button Primary(string text, Action action)
+        {
+            var button = Btn(text, action);
+            button.Background = Accent; button.BorderBrush = Accent; button.Foreground = Ink("10252E");
+            button.FontWeight = FontWeights.SemiBold;
+            return button;
+        }
+        private bool Confirm(string title, string detail, string yes, string no)
+        {
+            var dialog = CreateDialog(title);
+            var panel = new StackPanel { Margin = Pad(22) };
+            panel.Children.Add(Heading(title, 20)); panel.Children.Add(Label(detail, 13));
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+            var negative = Btn(no, () => dialog.DialogResult = false); negative.IsCancel = true; negative.IsDefault = true;
+            actions.Children.Add(negative); actions.Children.Add(Primary(yes, () => dialog.DialogResult = true));
+            panel.Children.Add(actions); dialog.Content = panel;
+            return dialog.ShowDialog() == true;
+        }
+
         private static Border Card(UIElement child)
-        { return new Border { Background = PanelInk, BorderBrush = Edge, BorderThickness = Pad(1), CornerRadius = new CornerRadius(9), Padding = Pad(12), Margin = new Thickness(3), Child = child }; }
-        private static ScrollViewer Scroll(UIElement child)
-        { return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = child }; }
+        { return new Border { Background = PanelInk, BorderBrush = Edge, BorderThickness = Pad(1), CornerRadius = new CornerRadius(13), Padding = Pad(14), Margin = new Thickness(4), Child = child }; }
+        private ScrollViewer Scroll(UIElement child)
+        { return new ScrollViewer { Style = (Style)FindResource("StudioScroll"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = child }; }
         private static TextBlock Heading(string text, double size)
         { return new TextBlock { Text = text, FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = TextInk, Margin = new Thickness(0, 3, 0, 5) }; }
         private static TextBlock Label(string text, double size)
@@ -284,7 +358,7 @@ namespace Ripple
         private static Button Btn(string label, Action click)
         {
             var button = new Button { Content = label, Foreground = TextInk, Background = BackgroundInk, BorderBrush = Edge,
-                Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(2), MinHeight = 29 };
+                Padding = new Thickness(11, 6, 11, 6), Margin = new Thickness(3), MinHeight = 32 };
             button.Click += (o, e) => click(); return button;
         }
         private static CheckBox Check(string text, bool value)

@@ -99,7 +99,8 @@ contact a Spotify web API. This is an independent project unaffiliated with Spot
 
 ## Ripple Studio
 
-Open **Ripple Studio** from the widget menu or notification-area icon.
+Open **Ripple Studio** from the widget menu or notification-area icon. The Studio
+uses its own matching dark controls, rounded panels and slim scrollbars.
 
 - **Visualiser:** Original, Wave, Spectrum, Pulse, Minimal and Particles presets.
   Add up to twelve effect layers, enable/disable, reorder, remove and tune them.
@@ -117,7 +118,10 @@ Settings are stored separately from layout in `%LOCALAPPDATA%\Ripple\studio.xml`
 Apply that enables capture requires a separate confirmation; declining keeps
 procedural animation. When enabled
 and the widget is visible while Spotify plays, Ripple uses Windows WASAPI
-loopback to calculate twelve frequency bands, bass and RMS level in memory.
+loopback to calculate twelve frequency bands, bass, RMS level and a bass-onset
+envelope in memory. Beat Pulse draws a local expanding ring; the original ribbon
+and Wave Lines widen and intensify with hits when audio mode is enabled. The
+beat envelope adapts to quieter tracks and decays between hits.
 This reads the default speaker output (possibly including other applications),
 not exclusively Spotify or the microphone. Ripple does not record, retain or
 upload audio. Capture stops when hidden, paused, switched to preview or disabled;

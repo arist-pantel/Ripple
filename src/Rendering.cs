@@ -89,19 +89,24 @@ namespace Ripple
         private void OriginalRibbon(DrawingContext canvas, Effect effect)
         {
             int layers = Math.Max(1, Math.Min(Settings.LowPower ? 6 : 24, effect.Count * 2));
+            // Audio-reactive mode makes the classic ribbon visibly flex, widen and breathe on hits.
+            double beat = Settings.Visual.Reactive && Playing ? Audio.Beat * Math.Min(1, effect.Strength / .55) : 0;
+            double bass = Settings.Visual.Reactive && Playing ? Audio.Bass * effect.Strength : 0;
+            double swell = 1 + .35 * bass + 1.35 * beat;
+            double spread = 1 + .55 * beat;
             for (int layer = 0; layer < layers; layer++)
             {
                 var path = new StreamGeometry();
                 using (var curve = path.Open())
                 {
-                    curve.BeginFigure(new Point(120, 98 + layer * 2), false, false);
-                    double offset = Math.Sin(Phase * effect.Speed + layer * .19) * 29 * effect.Strength / .55;
+                    curve.BeginFigure(new Point(120, 98 + layer * 2 * spread), false, false);
+                    double offset = Math.Sin(Phase * effect.Speed + layer * .19) * 29 * effect.Strength / .55 * swell;
                     curve.BezierTo(new Point(250, 204 + offset), new Point(339, 33 - offset),
-                        new Point(480, 79 + layer * 3), true, false);
+                        new Point(480, 79 + layer * 3 * spread), true, false);
                 }
                 var brush = Solid(palette.Accent);
-                brush.Opacity = Math.Min(1, (.055 + layer * .012) * effect.Opacity / .65);
-                canvas.DrawGeometry(null, new Pen(brush, Math.Max(.5, (12 - layer) * effect.Thickness / 2)), path);
+                brush.Opacity = Math.Min(1, (.055 + layer * .012) * effect.Opacity / .65 * (1 + .85 * beat));
+                canvas.DrawGeometry(null, new Pen(brush, Math.Max(.5, (12 - layer) * effect.Thickness / 2 * (1 + .55 * beat))), path);
             }
         }
 
@@ -117,21 +122,25 @@ namespace Ripple
             {
                 case "Original ribbon": OriginalRibbon(canvas, e); break;
                 case "Wave lines":
+                    double lineBeat = Settings.Visual.Reactive && Playing ? Audio.Beat * Math.Min(1, e.Strength / .55) : 0;
+                    double lineBass = Settings.Visual.Reactive && Playing ? Audio.Bass * e.Strength : 0;
+                    double waveScale = 1 + .35 * lineBass + 1.50 * lineBeat;
+                    double lineSpread = 1 + .60 * lineBeat;
                     for (int line = 0; line < count; line++)
                     {
                         var path = new StreamGeometry();
                         using (var curve = path.Open())
                         {
-                            curve.BeginFigure(new Point(140, 80 + line * 3), false, false);
+                            curve.BeginFigure(new Point(140, 80 + line * 3 * lineSpread), false, false);
                             for (int x = 140; x <= 480; x += Settings.LowPower ? 16 : 8)
                             {
-                                double y = 80 + (line - count / 2.0) * 4 + Math.Sin(x / 45.0 + p + line * .35) *
-                                    (9 + 25 * strength) * (Settings.Visual.Reactive ? .35 + Audio.Bass : 1);
+                                double y = 80 + (line - count / 2.0) * 4 * lineSpread + Math.Sin(x / 45.0 + p + line * .35) *
+                                    (9 + 25 * strength) * waveScale;
                                 curve.LineTo(new Point(x, y), true, false);
                             }
                         }
-                        brush = Solid(palette.Accent); brush.Opacity = opacity * .45;
-                        canvas.DrawGeometry(null, new Pen(brush, e.Thickness), path);
+                        brush = Solid(palette.Accent); brush.Opacity = Math.Min(.90, opacity * .45 * (1 + 1.3 * lineBeat));
+                        canvas.DrawGeometry(null, new Pen(brush, e.Thickness * (1 + .65 * lineBeat)), path);
                     }
                     break;
                 case "Spectrum":
@@ -146,12 +155,28 @@ namespace Ripple
                     }
                     break;
                 case "Soft glow":
-                case "Beat pulse":
-                    double amount = e.Kind == "Beat pulse" ? (Settings.Visual.Reactive ? Audio.Bass :
-                        Playing ? .25 + .65 * Math.Pow(.5 + .5 * Math.Sin(p * 3), 4) : 0) : .45 + .15 * Math.Sin(p);
                     var glow = new RadialGradientBrush(palette.Accent, Color.FromArgb(0, palette.Accent.R, palette.Accent.G, palette.Accent.B));
-                    glow.Opacity = Math.Min(.5, opacity * strength * amount);
+                    glow.Opacity = Math.Min(.5, opacity * strength * (.45 + .15 * Math.Sin(p)));
                     canvas.DrawEllipse(glow, null, new Point(320, 80), 165, 74);
+                    break;
+                case "Beat pulse":
+                    // A localized expanding ring makes bass hits legible even with subtle album colours.
+                    // This is a geometric pulse with a soft decay, not a full-widget flash.
+                    double hit = !Playing ? 0 : Settings.Visual.Reactive ? Audio.Beat :
+                        Math.Pow(.5 + .5 * Math.Sin(p * 3), 4);
+                    double impact = hit * Math.Min(1, strength / .55);
+                    if (impact > .01 && opacity > 0)
+                    {
+                        var pulseGlow = new RadialGradientBrush(palette.Accent, Color.FromArgb(0, palette.Accent.R, palette.Accent.G, palette.Accent.B));
+                        pulseGlow.Opacity = Math.Min(.42, opacity * impact * .6);
+                        canvas.DrawEllipse(pulseGlow, null, new Point(318, 82), 125 + 45 * impact, 52 + 20 * impact);
+                        var pulseBrush = Solid(Palette.Mix(palette.Accent, palette.Text, .18));
+                        pulseBrush.Opacity = Math.Min(.75, opacity * impact);
+                        double radius = 72 + 70 * impact;
+                        canvas.DrawEllipse(null, new Pen(pulseBrush, 1 + 4 * impact), new Point(318, 82), radius, radius * .43);
+                        var echo = Solid(palette.Accent); echo.Opacity = pulseBrush.Opacity * .28;
+                        canvas.DrawEllipse(null, new Pen(echo, 1 + 2 * impact), new Point(318, 82), radius + 16, (radius + 16) * .43);
+                    }
                     break;
                 case "Particles":
                     brush.Opacity = opacity * .45;

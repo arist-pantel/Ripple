@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Controls;
+using System.Collections.Generic;
 using System.Windows.Media.Imaging;
 
 namespace Ripple
@@ -65,15 +67,108 @@ namespace Ripple
                     if (pixel[3] < 200) throw new InvalidOperationException("Widget preview must be visible");
                 }
             }
-            var editor = new StudioWindow(new StudioSettings(), value => {}, () => "Off");
+            var editorSettings = new StudioSettings { Visual = StudioSettings.Presets(false).First(t => t.Name == "Wave"),
+                Transition = StudioSettings.Presets(true).First(t => t.Name == "Ripple") };
+            var editor = new StudioWindow(editorSettings, value => {}, () => "Off");
             try
             {
                 editor.Measure(new Size(1130, 735));
                 editor.Arrange(new Rect(0, 0, 1130, 735));
                 editor.UpdateLayout();
+                var root = (FrameworkElement)editor.Content;
+                LayoutStudio(root);
+                ClickStudioButton(root, "Wave lines");
+                LayoutStudio(root);
+                CheckStudioTemplates(root);
+                SaveStudioPreview(root, "StudioVisualiser.png");
+                ClickStudioButton(root, "Track transitions");
+                LayoutStudio(root);
+                ClickStudioButton(root, "Ripple sweep");
+                LayoutStudio(root);
+                CheckStudioTemplates(root);
+                SaveStudioPreview(root, "StudioTransitions.png");
             }
             finally { editor.CloseForExit(); }
             Console.WriteLine("Studio preset render and editor construction checks passed.");
+        }
+
+        private static IEnumerable<DependencyObject> LogicalDescendants(DependencyObject parent)
+        {
+            yield return parent;
+            foreach (object child in LogicalTreeHelper.GetChildren(parent))
+                if (child is DependencyObject)
+                    foreach (var item in LogicalDescendants((DependencyObject)child)) yield return item;
+        }
+
+        private static void LayoutStudio(FrameworkElement root)
+        {
+            root.Measure(new Size(1090, 685));
+            root.Arrange(new Rect(0, 0, 1090, 685));
+            root.UpdateLayout();
+        }
+
+        private static void ClickStudioButton(FrameworkElement root, string text)
+        {
+            var button = LogicalDescendants(root).OfType<Button>().FirstOrDefault(b => (b.Content as string) == text);
+            if (button == null) throw new InvalidOperationException("Missing Studio button: " + text);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        private static void CheckStudioTemplates(FrameworkElement root)
+        {
+            var combo = LogicalDescendants(root).OfType<ComboBox>().First();
+            var slider = LogicalDescendants(root).OfType<Slider>().First();
+            var scroll = LogicalDescendants(root).OfType<ScrollViewer>().First();
+            combo.ApplyTemplate(); slider.ApplyTemplate(); scroll.ApplyTemplate();
+            if (combo.Template.FindName("PART_Popup", combo) == null ||
+                slider.Template.FindName("PART_Track", slider) == null ||
+                scroll.Template.FindName("PART_VerticalScrollBar", scroll) == null)
+                throw new InvalidOperationException("Studio custom control template is incomplete");
+        }
+
+        private static void SaveStudioPreview(FrameworkElement root, string name)
+        {
+            int width = (int)root.ActualWidth, height = (int)root.ActualHeight;
+            if (width < 700 || height < 400) throw new InvalidOperationException("Studio preview did not lay out");
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(root);
+            var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var stream = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name))) encoder.Save(stream);
+        }
+
+        private static byte[] RenderBeatEffect(string kind, bool reactive, AudioFrame audio)
+        {
+            var settings = new StudioSettings();
+            settings.Visual.Reactive = reactive;
+            settings.Visual.Effects.Clear();
+            settings.Visual.Effects.Add(Effect.Of(kind));
+            var cover = Widget.CreatePreviewCover(false);
+            var renderer = new WidgetRenderer {
+                palette = Palette.FromCover(cover), Cover = cover, Title = "Studio", Artist = "Test",
+                Playing = true, Phase = 2, Progress = .4, Settings = settings, Audio = audio
+            };
+            var drawing = new DrawingVisual();
+            using (var context = drawing.RenderOpen()) renderer.Draw(context, 1);
+            var bitmap = new RenderTargetBitmap(460, 160, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(drawing);
+            var pixels = new byte[460 * 160 * 4];
+            bitmap.CopyPixels(pixels, 460 * 4, 0);
+            return pixels;
+        }
+
+        private static void TestBeatRendering()
+        {
+            var hit = new AudioFrame(new double[12], .65, .5, 1);
+            foreach (string kind in new[] { "Original ribbon", "Wave lines", "Beat pulse" })
+            {
+                var quiet = RenderBeatEffect(kind, true, AudioFrame.Silent);
+                var loud = RenderBeatEffect(kind, true, hit);
+                double difference = quiet.Zip(loud, (a, b) => Math.Abs(a - b)).Average();
+                Console.WriteLine("{0} reactive hit pixel change: {1:F3}", kind, difference);
+                if (difference < .25) throw new InvalidOperationException(kind + " does not visibly react");
+                if (!RenderBeatEffect(kind, false, AudioFrame.Silent).SequenceEqual(RenderBeatEffect(kind, false, hit)))
+                    throw new InvalidOperationException(kind + " reacts when audio mode is off");
+            }
         }
 
         [STAThread]
@@ -81,6 +176,7 @@ namespace Ripple
         {
             StudioTest.Run();
             TestStudioRendering();
+            TestBeatRendering();
             bool warm = Widget.MatchesPreview(true, "Afterglow");
             bool cool = Widget.MatchesPreview(false, "Undertow");
             return warm && cool ? 0 : 1;

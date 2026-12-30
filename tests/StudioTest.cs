@@ -11,6 +11,27 @@ namespace Ripple
         {
             if (!condition) throw new InvalidOperationException(message);
         }
+        private static void TestBeatResponse(double amplitude)
+        {
+            var analyzer = new AudioAnalyzer();
+            // Short isolated synthetic bass bursts, not a sampled music recording.
+            Func<double, AudioFrame> frame = value =>
+            {
+                for (int i = 0; i < 2048; i++) analyzer.Add(value * Math.Sin(2 * Math.PI * 94 * i / 48000));
+                return analyzer.Analyze(48000);
+            };
+            for (int i = 0; i < 6; i++) frame(0);
+            double hit = frame(amplitude).Beat;
+            Require(hit > .8, "Clearly detect both quiet and loud bass hits");
+            for (int i = 0; i < 40; i++) frame(amplitude);
+            double steady = frame(amplitude).Beat;
+            Require(steady < hit * .45, "Steady bass must not look like continuous beats");
+            for (int i = 0; i < 10; i++) frame(0);
+            Require(frame(0).Beat < .05, "Beat decays after silence");
+            Require(frame(amplitude).Beat > .7, "Detect the next beat after the first");
+            Console.WriteLine("Beat response ({0:F3} amplitude): onset {1:F2}, steady {2:F2}", amplitude, hit, steady);
+        }
+
         internal static void Run()
         {
             var settings = new StudioSettings();
@@ -56,7 +77,10 @@ namespace Ripple
             AudioFrame low = bass.Analyze(48000), high = treble.Analyze(48000), empty = silence.Analyze(48000);
             Require(low.Bass > .3 && high.Bass < .1, "Bass analyser must distinguish frequencies");
             Require(Array.IndexOf(low.Bands, low.Bands.Max()) < 4 && Array.IndexOf(high.Bands, high.Bands.Max()) >= 8, "Spectrum band location");
-            Require(empty.Level == 0 && empty.Bass == 0 && empty.Bands.All(b => b == 0), "Silence must remain still");
+            Require(empty.Level == 0 && empty.Bass == 0 && empty.Beat == 0 && empty.Bands.All(b => b == 0), "Silence must remain still");
+            Require(low.Beat > .8 && high.Beat < .1, "Low-frequency onsets drive the beat, not high tones");
+            TestBeatResponse(.008);
+            TestBeatResponse(.55);
             Console.WriteLine("Studio settings, templates, validation and FFT tests passed.");
         }
     }
