@@ -28,15 +28,21 @@ struct Palette {
         guard let image = image,
               let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return fallback }
         var pixels = [UInt8](repeating: 0, count: 40*40*4)
-        let samples: [RGB] = pixels.withUnsafeMutableBytes { bytes in
+        let samples: [RGB] = pixels.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> [RGB] in
             guard let context = CGContext(data: bytes.baseAddress, width: 40, height: 40, bitsPerComponent: 8,
                 bytesPerRow: 160, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
             context.interpolationQuality = .medium
             context.draw(source, in: CGRect(x: 0, y: 0, width: 40, height: 40))
-            return stride(from: 0, to: bytes.count, by: 4).map { i in
-                RGB(Double(bytes[i])/255, Double(bytes[i+1])/255, Double(bytes[i+2])/255)
+            var colors: [RGB] = []
+            colors.reserveCapacity(bytes.count / 4)
+            for i in stride(from: 0, to: bytes.count, by: 4) {
+                let red: Double = Double(bytes[i]) / 255.0
+                let green: Double = Double(bytes[i + 1]) / 255.0
+                let blue: Double = Double(bytes[i + 2]) / 255.0
+                colors.append(RGB(red, green, blue))
             }
+            return colors
         }
         guard let first = samples.first else { return fallback }
         var centers = [first]
