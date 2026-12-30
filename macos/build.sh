@@ -26,7 +26,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Ripple.icns"
 plutil -lint "$APP/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
-lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/Ripple"
+lipo "$APP/Contents/MacOS/Ripple" -verify_arch arm64 x86_64
 lipo -info "$APP/Contents/MacOS/Ripple"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Ripple-macOS-Universal.zip"
 echo "Built ad-hoc signed universal Mac test app: $OUT/Ripple-macOS-Universal.zip"
