@@ -1,11 +1,23 @@
-## Ripple v1.0.0
+## Introducing Ripple Studio
 
-Download **RippleSetup.exe** below and run it on Windows 10 (1809+) or Windows 11, x64, with .NET Framework 4.8. Start a song in Spotify for desktop and Ripple connects automatically.
+Ripple v1.2.0 expands the adaptive Windows music widget with a full animation editor.
 
-- Album art sets the widget colors. Animated waves pause with playback.
-- Play, pause, skip and seek from the desktop.
-- Drag to reposition, resize or pin above other windows. Ripple remembers your monitor, position and size, with a fallback to the primary display if needed.
-- Click the tray icon to hide or show Ripple. Right-click for more options.
-- Launch at sign-in is selected by default. Change it in setup or the widget menu.
+### Highlights
 
-The installer is unsigned and installs for the current Windows user. Remove Ripple from Windows Settings under Apps.
+- **Ripple Studio:** preview and personalize the visualiser and track transitions.
+- Build custom presets by stacking, toggling, adjusting and reordering effects.
+- Optional audio-reactive Pulse, Spectrum, Wave Lines and Original Ribbon. The beat response adapts to quieter and louder music.
+- Choose from crossfades, slides, ripple sweeps and dissolves for track changes.
+- A redesigned dark interface with rounded controls, switches, slim scrollbars and sliders.
+- Low-performance mode, preserved original appearance, and separate saved templates.
+- The floating widget stays out of the taskbar and Alt+Tab; Studio remains a normal switchable window.
+
+### Install or update
+
+Download **RippleSetup.exe** below, exit your current Ripple instance from its tray menu, and run Setup. The installer is unsigned and supports 64-bit Windows 10 (1809+) or Windows 11 with .NET Framework 4.8.
+
+Start Spotify for desktop, open Ripple, then choose **Ripple Studio** from the widget or tray menu. Audio-reactive mode is optional: it reads the default speaker output only while enabled, playing and visible, and does not record or upload audio.
+
+This is the Windows release. macOS support is not included in this version.
+
+[Project documentation](https://github.com/arist-pantel/Ripple#readme)

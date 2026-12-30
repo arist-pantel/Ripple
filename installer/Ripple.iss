@@ -1,7 +1,7 @@
 [Setup]
 AppId=AristPantel.Ripple
 AppName=Ripple
-AppVersion=1.0.0
+AppVersion=1.2.0
 AppPublisher=arist-pantel
 AppPublisherURL=https://github.com/arist-pantel/Ripple
 DefaultDirName={localappdata}\Programs\Ripple
@@ -17,7 +17,7 @@ Compression=lzma2
 DisableProgramGroupPage=yes
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.2.0.0
 #ifdef Sandbox
 Uninstallable=yes
 CreateUninstallRegKey=no
