@@ -37,7 +37,7 @@ namespace Ripple
         internal double Phase, Progress, TransitionProgress = 1;
         internal StudioSettings Settings;
         internal AudioFrame Audio;
-        private double dpi;
+        private double dpi, flashOpacity;
         private static SolidColorBrush Solid(Color color) { return new SolidColorBrush(color); }
 
         internal void Draw(DrawingContext canvas, double pixelsPerDip)
@@ -70,11 +70,17 @@ namespace Ripple
             canvas.PushClip(frame);
             canvas.DrawGeometry(new LinearGradientBrush(palette.Surface, tint, 45), null, frame);
 
+            flashOpacity = 0;
             foreach (var effect in Settings.Visual.Effects)
                 if (effect.Enabled) DrawEffect(canvas, effect, false);
             if (TransitionProgress < 1)
                 foreach (var effect in Settings.Transition.Effects)
                     if (effect.Enabled) DrawEffect(canvas, effect, true);
+            if (flashOpacity > 0)
+            {
+                var flash = Solid(palette.Accent); flash.Opacity = flashOpacity;
+                canvas.DrawRectangle(flash, null, new Rect(150, 0, 310, 160));
+            }
             canvas.Pop();
             var border = Solid(Palette.Mix(palette.Surface, palette.Text, .25));
             canvas.DrawGeometry(null, new Pen(border, 1), frame);
@@ -168,8 +174,7 @@ namespace Ripple
                 case "Soft flash":
                     // Soft low-frequency accent pulse, never a bright or full-screen strobe.
                     double wave = transition ? envelope : .5 + .5 * Math.Sin(Phase * Math.Min(2, e.Speed));
-                    brush.Opacity = Math.Min(.10, opacity * strength * wave * .15);
-                    canvas.DrawRectangle(brush, null, new Rect(150, 0, 310, 160));
+                    flashOpacity = StudioSettings.CombineFlash(flashOpacity, opacity * strength * wave * .15);
                     break;
             }
         }

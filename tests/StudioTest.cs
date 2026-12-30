@@ -43,6 +43,10 @@ namespace Ripple
             }
             finally { Directory.Delete(directory, true); }
             Require(StudioSettings.Ease(0, "Ease in out") == 0 && StudioSettings.Ease(1, "Ease out") == 1, "Easing endpoints");
+            double combinedFlash = 0;
+            for (int i = 0; i < 24; i++) combinedFlash = StudioSettings.CombineFlash(combinedFlash, .15);
+            Require(combinedFlash == .10, "Combined flash cap across both racks");
+            Require(StudioSettings.CombineFlash(.05, Double.NaN) == .05, "Invalid flash is ignored");
             var bass = new AudioAnalyzer(); var treble = new AudioAnalyzer(); var silence = new AudioAnalyzer();
             for (int i = 0; i < 2048; i++)
             {

@@ -113,7 +113,9 @@ original layout without losing saved templates. The default configuration uses
 the existing ribbon and original track-change behaviour.
 Settings are stored separately from layout in `%LOCALAPPDATA%\Ripple\studio.xml`.
 
-**React to real system audio** is optional and disabled by default. When enabled
+**React to real system audio** is optional and disabled by default. The first
+Apply that enables capture requires a separate confirmation; declining keeps
+procedural animation. When enabled
 and the widget is visible while Spotify plays, Ripple uses Windows WASAPI
 loopback to calculate twelve frequency bands, bass and RMS level in memory.
 This reads the default speaker output (possibly including other applications),
@@ -122,7 +124,8 @@ upload audio. Capture stops when hidden, paused, switched to preview or disabled
 unavailable output devices fall back to procedural visuals. The studio sample
 preview never starts audio capture. Low-performance mode halves the redraw
 frequency and limits rendering within each effect. Soft flash is deliberately
-restricted to a gentle accent pulse rather than a bright or rapid strobe.
+restricted to a gentle accent pulse rather than a bright or rapid strobe;
+all enabled flash layers share one bounded overlay.
 The feature retains .NET Framework 4.8 and adds no external runtime packages.
 
 Run `build.ps1 -Test` to check original preview regressions, template/settings

@@ -136,6 +136,11 @@ namespace Ripple
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }
+        // Both tabs share a single bounded flash overlay, even with repeated layers.
+        internal static double CombineFlash(double current, double next)
+        {
+            return Math.Max(Clamp(current, 0, .10, 0), Clamp(next, 0, .10, 0));
+        }
         internal static double Ease(double t, string mode)
         {
             t = Clamp(t, 0, 1, 1);

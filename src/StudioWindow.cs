@@ -19,7 +19,7 @@ namespace Ripple
         private readonly Button visualTab, transitionTab, playButton;
         private readonly DispatcherTimer timer;
         private readonly CheckBox reactive;
-        private bool transitions, changing, dirty;
+        private bool transitions, changing, dirty, audioApplied;
         private int selected = -1;
         private string chosen;
         private static readonly Brush BackgroundInk = Ink("111721"), PanelInk = Ink("1B2431"),
@@ -33,6 +33,7 @@ namespace Ripple
         internal StudioWindow(StudioSettings settings, Action<StudioSettings> applySettings, Func<string> readAudioStatus)
         {
             draft = settings; apply = applySettings; audioStatus = readAudioStatus;
+            audioApplied = settings.Visual.Reactive;
             Title = "Ripple Studio"; Width = 1130; Height = 735; MinWidth = 850; MinHeight = 610;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = BackgroundInk; Foreground = TextInk;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
@@ -251,7 +252,25 @@ namespace Ripple
         }
         private void Apply()
         {
-            try { apply(draft); dirty = false; status.Text = "Applied • Your settings are saved."; }
+            // Selecting a reactive template alone does not grant system-output capture.
+            if (draft.Visual.Reactive && !audioApplied)
+            {
+                var choice = MessageBox.Show(this,
+                    "Enable live analysis of the default speaker output while Spotify plays and Ripple is visible? " +
+                    "Other apps playing through that output may also influence effects. No microphone, recordings or uploads. " +
+                    "Choose No to apply the template with procedural motion instead.",
+                    "Enable audio-reactive effects?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                if (choice != MessageBoxResult.Yes)
+                {
+                    draft.Visual.Reactive = false;
+                    changing = true; reactive.IsChecked = false; changing = false;
+                }
+            }
+            try
+            {
+                apply(draft); audioApplied = draft.Visual.Reactive; dirty = false;
+                status.Text = "Applied • Your settings are saved.";
+            }
             catch (Exception error) { MessageBox.Show(this, error.Message, "Could not apply Studio settings"); }
         }
         private static Border Card(UIElement child)
