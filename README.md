@@ -11,6 +11,10 @@ Studio lets you make its animations your own.
 [Download Ripple for Windows](https://github.com/arist-pantel/Ripple/releases/latest/download/RippleSetup.exe) ·
 [Release history](https://github.com/arist-pantel/Ripple/releases)
 
+> **macOS test branch:** a native SwiftUI/AppKit macOS port is under evaluation.
+> See the [Mac tester instructions](macos/README.md). The current public release
+> remains Windows-only.
+
 ## What's new in v1.2.0
 
 - **Ripple Studio**: a polished editor for playback animations and song transitions.
